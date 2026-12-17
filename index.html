@@ -144,7 +144,10 @@
       }
       .concept-box strong { color: #07816a; }
       .small-help { margin-top: 16px; color: #50757c; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 4px; font-size: 14px; }
-      .stage-actions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; }
+      .stage-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+      .word-navigation { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+      .word-navigation button { min-width: 112px; min-height: 48px; }
+      .word-navigation button:disabled { opacity: .45; cursor: default; }
       .primary {
         min-height: 57px;
         padding: 13px 24px;
@@ -372,8 +375,13 @@
               <div class="stage-actions" id="stageActions">
                 <button class="listen" id="speakWord" type="button">🔊 读给我听</button>
                 <button class="primary" id="confirmWord" type="button">我认识了，确定</button>
-                <button class="primary hidden" id="nextWord" type="button">下一个词</button>
+                <button class="primary hidden" id="finishRound" type="button">完成本轮</button>
               </div>
+              <nav class="word-navigation" aria-label="查看前后词语">
+                <button class="listen" id="previousWord" type="button">前一个词</button>
+                <button class="listen" id="nextWord" type="button">后一个词</button>
+                <button class="listen hidden" id="unconfirmedWord" type="button">查看未确认的词</button>
+              </nav>
             </div>
             <div class="finish-panel hidden" id="finishPanel">
               <div class="finish-icon" aria-hidden="true">🏆</div>
@@ -383,6 +391,7 @@
               <p id="planetRewardCopy">奖励时间到啦！来接住掉下来的八大行星吧。</p>
               <button class="primary" id="startPlanetGame" type="button">🪐 开始捡行星</button>
               <div class="review-actions hidden" id="reviewFinishActions"><button class="listen" id="reviewAgain" type="button">🎲 再随机抽查</button><button class="primary" id="returnToNormal" type="button">回到正常学习</button></div>
+              <div class="word-navigation"><button class="listen" id="viewLastWord" type="button">查看最后一个词</button></div>
             </div>
             <section class="planet-panel hidden" id="planetPanel" aria-label="八大行星收集游戏">
               <div class="planet-game" id="planetGame">
@@ -732,6 +741,7 @@
       let index = 0;
       let recognized = 0;
       let currentConfirmed = false;
+      const confirmedIndices = new Set();
       let partners = [];
       let editingIndex = null;
       let planetRound = 1;
@@ -785,7 +795,7 @@
           : (index >= count ? `第 ${count} / ${count} 组` : `第 ${index + 1} / ${count} 组`);
         $("recognizedText").textContent = reviewMode ? `已抽查 ${recognized} 组` : `已认识 ${recognized} 组`;
         $("rewardText").textContent = `已经收集 ${recognized} 颗认字星星`;
-        $("progressDots").innerHTML = activeDeck.map((_, itemIndex) => `<span class="${itemIndex < index ? "done" : itemIndex === index ? "current" : ""}"></span>`).join("");
+        $("progressDots").innerHTML = activeDeck.map((_, itemIndex) => `<span class="${itemIndex === index ? "current" : confirmedIndices.has(itemIndex) ? "done" : ""}"></span>`).join("");
       }
 
       function renderCurrent() {
@@ -794,6 +804,7 @@
         $("learningPanel").classList.remove("hidden");
         $("finishPanel").classList.add("hidden");
         const item = activeDeck[index];
+        currentConfirmed = confirmedIndices.has(index);
         const word = $("wordText");
         word.textContent = item.word;
         word.classList.toggle("short", item.word.length <= 4);
@@ -804,8 +815,11 @@
         $("showHelp").classList.toggle("hidden", item.abstract);
         $("confirmWord").classList.remove("hidden");
         $("confirmWord").disabled = currentConfirmed;
-        $("nextWord").classList.toggle("hidden", !currentConfirmed);
-        $("successNote").textContent = currentConfirmed ? "认识得真认真！点击下一个词，继续收集星星吧。" : "";
+        $("previousWord").disabled = index === 0;
+        $("nextWord").disabled = index === activeDeck.length - 1;
+        $("finishRound").classList.toggle("hidden", recognized !== activeDeck.length);
+        $("unconfirmedWord").classList.toggle("hidden", index !== activeDeck.length - 1 || recognized === activeDeck.length || ![...activeDeck.keys()].some((i) => i !== index && !confirmedIndices.has(i)));
+        $("successNote").textContent = currentConfirmed ? "这个词已经确认过了。" : "";
         updateBubble();
       }
 
@@ -830,15 +844,21 @@
 
       function confirmWord() {
         if (currentConfirmed || index >= activeDeck.length) return;
-        currentConfirmed = true;
-        recognized += 1;
+        confirmedIndices.add(index);
+        recognized = confirmedIndices.size;
         renderCurrent();
       }
 
-      function nextWord() {
-        if (!currentConfirmed) return;
-        index += 1;
-        currentConfirmed = false;
+      function viewWord(targetIndex) {
+        if (targetIndex < 0 || targetIndex >= activeDeck.length) return;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        index = targetIndex;
+        renderCurrent();
+      }
+
+      function finishRound() {
+        if (recognized !== activeDeck.length) return;
+        index = activeDeck.length;
         renderCurrent();
       }
 
@@ -847,6 +867,7 @@
         planetAdvanceTimer = null;
         index = 0;
         recognized = 0;
+        confirmedIndices.clear();
         currentConfirmed = false;
         reviewMode = false;
         activeDeck = vocabulary;
@@ -865,6 +886,7 @@
         activeDeck = shuffle(reviewVocabulary);
         index = 0;
         recognized = 0;
+        confirmedIndices.clear();
         currentConfirmed = false;
         $("planetPanel").classList.add("hidden");
         $("reviewToggle").textContent = "↩ 回到正常学习";
@@ -1033,7 +1055,11 @@
       }
 
       $("confirmWord").addEventListener("click", confirmWord);
-      $("nextWord").addEventListener("click", nextWord);
+      $("previousWord").addEventListener("click", () => viewWord(index - 1));
+      $("nextWord").addEventListener("click", () => viewWord(index + 1));
+      $("unconfirmedWord").addEventListener("click", () => viewWord(activeDeck.findIndex((_, i) => !confirmedIndices.has(i))));
+      $("finishRound").addEventListener("click", finishRound);
+      $("viewLastWord").addEventListener("click", () => viewWord(activeDeck.length - 1));
       $("startPlanetGame").addEventListener("click", startPlanetGame);
       $("playPlanetsAgain").addEventListener("click", startPlanetGame);
       $("restartRound").addEventListener("click", startNewRound);
