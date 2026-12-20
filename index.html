@@ -148,6 +148,10 @@
       .word-navigation { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
       .word-navigation button { min-width: 112px; min-height: 48px; }
       .word-navigation button:disabled { opacity: .45; cursor: default; }
+      .round-navigation { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; margin: 0 0 18px; }
+      .round-navigation select, .round-picker select { min-height: 44px; max-width: 100%; padding: 9px 12px; color: #2e6470; border: 1px solid #cbdfe3; border-radius: 12px; background: #fff; font: inherit; font-weight: 800; }
+      .round-navigation button:disabled { opacity: .45; cursor: default; }
+      .round-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 16px 0; color: #456570; font-weight: 800; }
       .primary {
         min-height: 57px;
         padding: 13px 24px;
@@ -245,7 +249,7 @@
       .library-item { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid #dce9eb; border-radius: 15px; background: #fff; }
       .library-index { width: 25px; height: 25px; flex: 0 0 auto; display: grid; place-items: center; color: #5d7a83; border-radius: 50%; background: #edf5f6; font-size: 12px; font-weight: 850; }
       .library-word { flex: 1; min-width: 0; }
-      .library-word strong, .library-word span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .library-word strong, .library-word span { display: block; overflow-wrap: anywhere; }
       .library-word span { margin-top: 3px; color: #74909a; font-size: 12px; }
       .item-actions { display: flex; gap: 5px; }
       .mini-button { min-height: 34px; padding: 7px 9px; color: #41636d; border: 1px solid #d5e4e8; border-radius: 10px; background: #fff; font-size: 13px; font-weight: 800; }
@@ -359,6 +363,11 @@
 
       <section class="layout">
         <article class="board" aria-label="认字练习">
+          <nav class="round-navigation" id="roundNavigation" aria-label="选择学习轮次">
+            <button class="listen" id="previousRound" type="button">上一轮</button>
+            <select id="roundSelect" aria-label="选择学习轮次"></select>
+            <button class="listen" id="nextRound" type="button">下一轮</button>
+          </nav>
           <div class="progress-head">
             <span id="progressText">第 1 / 33 个词</span>
             <small id="recognizedText">已认识 0 个</small>
@@ -390,6 +399,7 @@
               <div class="finish-stats"><div><b id="finishWordCount"></b><span id="finishWordLabel">完成词组</span></div><div><b id="finishPartnerCount"></b><span>本轮伙伴</span></div><div><b id="finishStarCount"></b><span>认字星星</span></div></div>
               <p id="planetRewardCopy">奖励时间到啦！来接住掉下来的八大行星吧。</p>
               <button class="primary" id="startPlanetGame" type="button">🪐 开始捡行星</button>
+              <div class="review-actions hidden" id="nextRoundActions"><button class="listen" id="continueRound" type="button">学习下一轮</button></div>
               <div class="review-actions hidden" id="reviewFinishActions"><button class="listen" id="reviewAgain" type="button">🎲 再随机抽查</button><button class="primary" id="returnToNormal" type="button">回到正常学习</button></div>
               <div class="word-navigation"><button class="listen" id="viewLastWord" type="button">查看最后一个词</button></div>
             </div>
@@ -425,7 +435,7 @@
           </section>
         </aside>
       </section>
-      <p class="footer-note">正常学习显示最新一轮词语；复习抽查会随机抽取历次累计的词语。词库改动保存在当前设备中。</p>
+      <p class="footer-note">可以选择任意一轮学习。复习抽查从所有轮次合并的词库中随机抽取。词库改动保存在当前设备中。</p>
     </main>
 
     <div class="sparkles hidden" id="sparkles" aria-hidden="true"></div>
@@ -433,14 +443,20 @@
     <dialog id="libraryDialog" aria-labelledby="libraryTitle">
       <div class="dialog-content">
         <div class="dialog-top">
-          <div><h2 id="libraryTitle">词库管理</h2><p>这里管理正常学习词语；新增词语也会加入复习总词库。每个词都可以写一段给小朋友听得懂的解释。</p></div>
+          <div><h2 id="libraryTitle">词库管理</h2><p>选择轮次查看和编辑当轮词语。复习总库由所有轮次自动合并，相同词组只保留一份。</p></div>
           <button class="close-button" id="closeLibrary" type="button" aria-label="关闭词库管理">×</button>
         </div>
         <label class="library-settings"><input id="includeMonkey" type="checkbox" /><span><strong>让小猴也参加抽取</strong><br />默认小猴是讲解员；勾选后，它也可能成为本轮伙伴。</span></label>
+        <div class="round-picker">
+          <button class="listen" id="libraryPreviousRound" type="button">上一轮</button>
+          <select id="libraryRoundSelect" aria-label="词库轮次"></select>
+          <button class="listen" id="libraryNextRound" type="button">下一轮</button>
+          <span id="libraryTotal"></span>
+        </div>
         <ol class="library-list" id="libraryList"></ol>
         <div class="library-foot">
           <div><button class="line-button" id="addWord" type="button">＋ 新增词语</button><button class="line-button" id="restoreWords" type="button">↺ 恢复正常词库</button></div>
-          <button class="primary" id="saveLibrary" type="button">保存并开始新一轮</button>
+          <button class="primary" id="saveLibrary" type="button">保存词库</button>
         </div>
       </div>
     </dialog>
@@ -458,216 +474,235 @@
     </dialog>
 
     <script>
-      const archivedVocabulary = [
-        { id: "rain-chang-tone", word: "一场雨（二声）", help: "这里“场”读二声 cháng，是表示事情发生一次的量词，比如一场雨、一场雪。", abstract: false },
-        { id: "match-chang-tone", word: "一场比赛（三声）", help: "这里“场”读三声 chǎng，表示比赛进行的场地或一场比赛。和“一场雨”的读音不同。", abstract: false },
-        { id: "grape-counting", word: "一串葡萄，一串项链，一颗葡萄", help: "“串”可以数连在一起的葡萄或珠子；“颗”可以数一粒粒圆圆的葡萄。", abstract: false },
-        { id: "grapevine", word: "葡萄藤爬上了葡萄架", help: "葡萄藤是结葡萄的藤；它顺着架子向上生长。", abstract: false },
-        { id: "colorful-flowers", word: "万紫千红", help: "形容花的颜色很多、非常鲜艳，也常用来描写春天花开得热闹。", abstract: true },
-        { id: "clumsy-early-bird", word: "笨手笨脚的弹不好钢琴，笨鸟先飞", help: "笨手笨脚是动作不够灵巧；笨鸟先飞是觉得自己不够熟练，就提早开始、多练习。", abstract: true },
-        { id: "clumsy-bear", word: "笨重的狗熊", help: "笨重在这里是身体很大、动作不灵便，不是说狗熊不聪明。", abstract: false },
-        { id: "blueberry-idiom", word: "酸甜可口的蓝莓，望梅止渴", help: "酸甜可口是又酸又甜、味道很好；望梅止渴是想到或听说喜欢的东西来安慰自己，但光想一想并不能真的解渴。", abstract: true },
-        { id: "not-reconciled", word: "不甘心：想要又拿不到，觉得不应该这样", help: "不甘心是很想得到或做好一件事，没能如愿时觉得不服气、难以接受。", abstract: true },
-        { id: "sour-grapes", word: "吃不到葡萄说葡萄酸", help: "比喻自己得不到某样东西，就说那东西不好，像是安慰自己。故事里狐狸够不到葡萄，就说葡萄是酸的。", abstract: true },
-        { id: "defeated-honorable", word: "虽败犹荣（项羽）", help: "虽败犹荣是虽然没有获胜，但表现勇敢、努力，仍然值得尊敬。这里用项羽作例子。", abstract: true },
-        { id: "joy-in-hardship", word: "苦中作乐", help: "在辛苦或不容易的日子里，也努力找到一点快乐和有趣的事。", abstract: true },
-        { id: "do-not-impose", word: "己所不欲，勿施于人", help: "自己不喜欢的事，也不要强加给别人。比如：你不希望别人抢你的玩具，你也不要抢别人的玩具。", abstract: true },
-        { id: "keep-promises", word: "与朋友交，言而有信", help: "和朋友交往要讲信用；答应别人的事，要尽力做到。", abstract: true },
-        { id: "rules-square-circle", word: "不以规矩，不能成方圆", help: "没有规矩和规则，事情就难以做好。比如军队要遵守军令；读到李白、李世民的故事时，也可以看看他们怎样按规则行事。", abstract: true },
-        { id: "familiar-face", word: "熟悉的面孔", help: "以前见过、认得出来的脸。", abstract: false },
-        { id: "sparrow-organs", word: "麻雀虽小，五脏俱全", help: "麻雀虽然很小，身体里的各种器官却一样不少。也可以形容东西虽小，功能却很齐全。", abstract: true },
-        { id: "cheer-jump", word: "欢呼雀跃", help: "高兴得又欢呼、又跳起来，形容非常开心。", abstract: true },
-        { id: "silent-like-birds", word: "鸦雀无声", help: "周围非常安静，连鸟叫声都听不见。", abstract: true },
-        { id: "clever-plan", word: "锦囊妙计", help: "事先想好的、很巧妙的好办法。", abstract: true },
-        { id: "icing-on-cake", word: "锦上添花", help: "已经很好的事情，再加上好处，让它变得更好。", abstract: true },
-        { id: "grand-scenery", word: "雄伟壮观", help: "景象高大、宏伟，看起来很壮丽。", abstract: true },
-        { id: "ambition", word: "雄心壮志", help: "心里有远大的目标，也有努力去实现目标的志向。", abstract: true },
-        { id: "owl-mice", word: "猫头鹰是捕捉老鼠的能手", help: "猫头鹰视力好、飞行安静，常在夜间捕捉老鼠。能手就是很擅长做某件事的人或动物。", abstract: false },
-        { id: "eagle-wings", word: "雄鹰展翅飞翔", help: "雄鹰张开翅膀飞向天空；也可以用来形容人勇敢地出发、努力向前。", abstract: true },
-        { id: "geese-soar", word: "大雁自由地翱翔天际", help: "大雁在天空中自由地飞翔。翱翔是张开翅膀在空中自在地飞。", abstract: false },
-        { id: "team-leader", word: "一支队伍，队长", help: "一支队伍是一群一起行动的人；队长是带领队伍、安排大家的人。", abstract: false },
-        { id: "friendship-good-friend", word: "友情，良师益友", help: "友情是朋友之间的情谊；良师益友是既能教我们知识、又能和我们友好相处的老师或朋友。", abstract: true },
-        { id: "colorful-sounds-one", word: "绿油油、喜洋洋、红彤彤、酸溜溜、火辣辣", help: "绿油油形容很绿；喜洋洋形容很高兴；红彤彤形容鲜亮的红色；酸溜溜形容酸味或心里有点嫉妒；火辣辣形容很热或辣味很强。", abstract: true },
-        { id: "colorful-sounds-two", word: "光溜溜、圆滚滚、热腾腾、冷冰冰、轻飘飘", help: "光溜溜是光滑或没有遮盖；圆滚滚是又圆又鼓；热腾腾是热气很足；冷冰冰是很冷或态度冷淡；轻飘飘是很轻、像要飘起来。", abstract: true },
-        { id: "colorful-sounds-three", word: "孤零零、乱哄哄、一点点、亮晶晶、乐呵呵", help: "孤零零是独自一个；乱哄哄是又吵又乱；一点点是数量很少；亮晶晶是闪闪发亮；乐呵呵是笑眯眯、很高兴。", abstract: true },
-        { id: "taishici-brave-but", word: "虽然太史慈很勇猛，但是……", help: "勇猛是又勇敢又有力量。“虽然……但是……”先说一件事，再说和它不同或相反的情况；句子后半可以自己接着说。", abstract: true },
-        { id: "hardworking-farmers", word: "辛勤的工作；农民辛勤劳动，过上了幸福的生活", help: "辛勤是认真努力、不怕辛苦。句子说农民努力劳动，后来过上了幸福的生活。", abstract: true },
-        { id: "liubei-sour", word: "刘备觉得很辛酸", help: "辛酸是心里难过、酸楚，常常因为经历了不容易的事情。", abstract: true },
-        { id: "bitter-words", word: "艰苦、千辛万苦、良药苦口", help: "艰苦是生活或做事很不容易；千辛万苦是经历了很多困难；良药苦口是有些药吃起来很苦，却对治病有帮助。", abstract: true },
-        { id: "thanks-hardwork", word: "有人帮了你，你就说：谢谢，辛苦啦", help: "“谢谢”是感谢别人；“辛苦啦”是体谅对方花了力气、做了不少事。", abstract: true },
-        { id: "liubei-worried", word: "刘备很苦恼：丢了徐州怎么办？愁眉苦脸", help: "苦恼是心里烦恼、发愁；愁眉苦脸是皱着眉头、脸上显出难过或担心的样子。", abstract: true },
-        { id: "yuan-zhang-sweet", word: "朱元璋苦尽甘来：吃苦的日子过去了，剩下的日子很甘甜", help: "苦尽甘来是艰难的日子过去后，迎来了比较幸福、甜美的生活。", abstract: true },
-        { id: "shared-hardship", word: "一群人同甘共苦，一起经历辛苦：刘关张", help: "同甘共苦是大家一起分享快乐，也一起承担困难。刘关张指刘备、关羽、张飞。", abstract: true },
-        { id: "endure-hardship", word: "吃苦耐劳", help: "能承受辛苦和劳累，做事努力、不怕困难。", abstract: true },
-        { id: "caocao-wry-smile", word: "曹操苦笑道", help: "苦笑是心里无奈或难过时勉强笑一笑；“道”在这里是“说”的意思。", abstract: true },
-        { id: "caobao-reluctantly", word: "曹豹勉为其难地喝酒", help: "勉为其难是自己不太愿意或觉得困难，还是勉强去做。", abstract: true },
-        { id: "thoroughly-understand", word: "了然于胸，了解", help: "了解是知道、明白；了然于胸是心里非常清楚，已经弄明白了。", abstract: true },
-        { id: "delicious-smells", word: "美滋滋，香喷喷", help: "美滋滋是心里高兴、满意的样子；香喷喷是香味很浓、闻起来很香。", abstract: true },
-        { id: "bright-colors", word: "红彤彤、绿油油、白花花", help: "红彤彤是鲜亮的红色；绿油油是鲜嫩、浓绿的样子；白花花是明亮的白色。", abstract: false },
-        { id: "judge", word: "评判", help: "根据看到的事情和道理，说它好不好、对不对；要尽量公平。", abstract: true },
-        { id: "book-series", word: "一套丛书；李世民一出战，就——；天气一放晴，就——；秋天来了，渐渐的——", help: "一套丛书是几本内容相关、放在一起的一组书。后三句留有横线，可以自己补充：李世民一出战，就……；天气一放晴，就……；秋天来了，渐渐的……。", abstract: true },
-        { id: "dance", word: "翩翩起舞", help: "轻快优美地跳起舞来。", abstract: true },
-        { id: "mind-phrases", word: "灵机一动、心灵手巧", help: "灵机一动是突然想到一个好办法；心灵手巧是聪明又擅长动手做东西。", abstract: true },
-        { id: "rest-words", word: "休假、退休、休战", help: "休假是暂时不上班或上学、好好休息；退休是工作多年后结束职业生活；休战是暂时停止打仗。", abstract: true },
-        { id: "planting", word: "插秧", help: "把秧苗一棵棵插进水田里，让它继续长成稻子。", abstract: false },
-        { id: "seedlings", word: "鱼苗、火苗、禾苗", help: "鱼苗是小鱼；火苗是一小簇火焰；禾苗是田里刚长出来的稻、麦等庄稼苗。", abstract: true },
-        { id: "traditional-clothes", word: "传统服装真好看", help: "传统服装是一个民族或地方流传下来的衣服样式。", abstract: false },
-        { id: "canghai-cangsang", word: "沧海桑田，沧桑", help: "沧海桑田比喻时间很久、周围变化很大；沧桑可以形容经历了很多变化和磨难。造句：多年没回家乡，眼前的一切让人感到世事沧桑。", abstract: true },
-        { id: "full-of-cangsang", word: "饱经沧桑", help: "形容经历了许多艰难和变化。造句：这座老桥饱经沧桑，仍然静静地守在河边。", abstract: true },
-        { id: "luoyang-old-city", word: "古城（洛阳）经历了战火的洗礼，岁月沧桑", help: "这里的古城指洛阳。句子说洛阳经历过战争，岁月留下了许多变化。", abstract: true },
-        { id: "fertility-words", word: "肥头大耳，肥沃的土地，施肥", help: "肥头大耳常被用来嘲笑或骂人，可能伤害别人，别拿它称呼同学；肥沃的土地养分多、适合庄稼生长；施肥是给土地增加养分。", abstract: true },
-        { id: "market-produce", word: "菜市场提供了丰富的农产品", help: "菜市场里有很多不同的农产品，比如蔬菜、水果、粮食和肉类。", abstract: false },
-        { id: "obesity-health", word: "过度肥胖会影响健康", help: "体重过重可能给身体带来负担。要均衡饮食、适量运动，也不要嘲笑别人的身材。", abstract: true },
-        { id: "autumn-farmwork", word: "秋天来了，很多农活要做啊", help: "秋天有不少农事要做，比如收割庄稼、采摘果实。", abstract: false },
-        { id: "agriculture-industry", word: "农业、工业（工厂）", help: "农业包括种庄稼、养殖等生产；工业是在工厂把原料加工成产品。", abstract: true },
-        { id: "homeless-xuzhou", word: "无家可归（徐州被夺了）", help: "无家可归是没有家可以住。括号里的话提示故事情节：徐州被夺后，有人失去了家园。", abstract: true },
-        { id: "carry-sword", word: "佩戴宝剑", help: "把宝剑带在身上。", abstract: false },
-        { id: "glasses", word: "戴眼镜，摘眼镜", help: "戴眼镜是把眼镜放在眼前；摘眼镜是把眼镜从眼前取下来。", abstract: false },
-        { id: "idioms", word: "披星戴月，张冠李戴", help: "披星戴月形容很早出门、很晚才回来，路上好像顶着星星和月亮；张冠李戴是把人或事情弄错了对象。造句：整理照片时我把两个人的名字张冠李戴了。", abstract: true },
-        { id: "umbrella", word: "撑起雨伞，在街头", help: "在街上把雨伞撑开，举在头顶挡雨。", abstract: false },
-        { id: "harvest", word: "挡住风沙，保丰收", help: "把风和沙拦住，保护庄稼，让田里能收很多粮食。", abstract: false },
-        { id: "steady", word: "站稳脚跟", help: "脚踩得牢，不会摔倒；也可以说把事情做得很稳。", abstract: true },
-        { id: "drought-endure", word: "耐旱、忍耐", help: "耐旱是很久不下雨、没有多少水也能活下来；忍耐是不舒服或不开心时先忍一忍、等一等。要是有人欺负你，要告诉可信任的大人。", abstract: true },
-        { id: "border", word: "边疆", help: "国家靠近边界的地方。", abstract: true },
-        { id: "mouth", word: "合不上嘴", help: "嘴巴张大了关不起来，常表示非常吃惊。", abstract: true },
-        { id: "whisper", word: "咬了咬耳朵", help: "把嘴靠近对方耳朵悄悄说话，不是真的咬耳朵。", abstract: true },
-        { id: "dive", word: "扎进水中", help: "一下子把身体或头钻进水里。", abstract: false },
-        { id: "petals", word: "三瓣花", help: "有三片花瓣的花。", abstract: false },
-        { id: "clay", word: "捏黏土", help: "用手指把软软的黏土捏成想要的形状。", abstract: false },
-        { id: "collapse", word: "房子塌了", help: "房子的墙或屋顶倒下来、坏掉了。", abstract: false },
-        { id: "carriage", word: "车厢", help: "火车一节一节、让人坐或装东西的部分。", abstract: false },
-        { id: "comfort", word: "安慰", help: "用话或行动让伤心、害怕的人好受一些。", abstract: true },
-        { id: "rumble", word: "轰隆隆", help: "很大、连续的声音，像雷声或火车声。", abstract: false },
-        { id: "scatter", word: "四散奔逃", help: "大家向四面八方跑开躲避。", abstract: true },
-        { id: "chase", word: "紧追不放", help: "一直紧紧追着，不停下来。", abstract: true },
-        { id: "street", word: "上街，街头", help: "上街是到街上去买东西、办事或玩；街头是街道上或街边的地方。", abstract: false },
-        { id: "wander", word: "东游游，西逛逛", help: "这里走走，那里看看，随意到处逛。", abstract: true },
-        { id: "puddle-longan-doll", word: "水洼、桂圆、娃娃", help: "水洼是地面凹下去的地方积着的一小滩水；桂圆是一种圆圆甜甜的水果，新鲜时也叫龙眼；娃娃可以指小宝宝，也可以指玩具娃娃。", abstract: true },
-        { id: "mud-pit", word: "泥坑", help: "有泥和水的坑，踩进去会弄脏，也可能滑倒。", abstract: false },
-        { id: "hook", word: "钩住了树枝", help: "带钩或弯弯的东西挂在树枝上，动不了了。", abstract: false },
-        { id: "sprout", word: "从地下拱出来", help: "从土里用力向上顶，钻出来，像小草发芽一样。", abstract: false },
-        { id: "jungle", word: "丛林", help: "树木长得很多、很密的一大片地方。", abstract: false },
-        { id: "weeds", word: "杂草丛生", help: "不需要的野草长得到处都是，又多又密。", abstract: true },
-        { id: "deep-words", word: "深夜、夜深人静、深山、深红色、深入敌后", help: "深夜是很晚的夜里；夜深人静是夜很深、周围很安静；深山是远离城镇、山林很多的地方；深红色是比较浓的红色；深入敌后是走到敌人控制的地方里面。", abstract: true },
-        { id: "deep-blue", word: "湖水显示出深蓝的颜色", help: "湖水看起来是很浓、很深的蓝色。", abstract: false },
-        { id: "heavy-rain", word: "猛烈的暴雨", help: "下得又大又急、来势很强的暴雨。", abstract: false },
-        { id: "tiger", word: "猛虎下山", help: "凶猛的老虎从山上冲下来，也可以形容人行动很有气势。", abstract: true },
-        { id: "charge-run", word: "猛冲猛跑", help: "用很快的速度冲出去、跑起来。", abstract: false },
-        { id: "river-rise", word: "河水猛涨", help: "河里的水一下子涨高了很多。", abstract: false },
-        { id: "quick-minded", word: "灵敏、灵机一动、心灵手巧、美好的心灵", help: "灵敏是感觉或反应快；灵机一动是忽然想到好办法；心灵手巧是聪明又会做手工；美好的心灵是善良、温暖的心意。", abstract: true },
-        { id: "agile", word: "灵活的猴子、动作灵活、手指灵活、机灵", help: "灵活的猴子动作轻快；动作灵活是做动作快而自然；手指灵活是手指活动自如；机灵是聪明、反应快。", abstract: true },
-        { id: "spider-octopus", word: "蜘蛛织网屋檐下，章鱼喷墨深海里", help: "蜘蛛在屋檐下结网；章鱼能从身体里喷出墨汁，在深海中躲避危险。", abstract: false },
-        { id: "traffic", word: "堵车", help: "路上车太多，车开得很慢，甚至动不了。", abstract: false }
+      const historicalRounds = [
+        {
+          id: "round-1", name: "第1轮",
+          words: [
+            {"id": "umbrella", "word": "撑起雨伞，在街头", "help": "在街上把雨伞撑开，举在头顶挡雨。", "abstract": false},
+            {"id": "harvest", "word": "挡住风沙，保丰收", "help": "把风和沙拦住，保护庄稼，让田里能收很多粮食。", "abstract": false},
+            {"id": "steady", "word": "站稳脚跟", "help": "脚踩得牢，不会摔倒；也可以说把事情做得很稳。", "abstract": true},
+            {"id": "drought", "word": "耐旱", "help": "很久不下雨、没有多少水，也能活下来或长得好。", "abstract": true},
+            {"id": "endure", "word": "忍耐", "help": "不舒服或不开心时先忍一忍、等一等。要是有人欺负你，要告诉可信任的大人。", "abstract": true},
+            {"id": "border", "word": "边疆", "help": "国家靠近边界的地方。", "abstract": true},
+            {"id": "mouth", "word": "合不上嘴", "help": "嘴巴张大了关不起来，常表示非常吃惊。", "abstract": true},
+            {"id": "whisper", "word": "咬了咬耳朵", "help": "把嘴靠近对方耳朵悄悄说话，不是真的咬耳朵。", "abstract": true},
+            {"id": "dive", "word": "扎进水中", "help": "一下子把身体或头钻进水里。", "abstract": false},
+            {"id": "petals", "word": "三瓣花", "help": "有三片花瓣的花。", "abstract": false},
+            {"id": "lack", "word": "缺少", "help": "需要的东西不够，还少一些。", "abstract": true},
+            {"id": "clay", "word": "捏黏土", "help": "用手指把软软的黏土捏成想要的形状。", "abstract": false},
+            {"id": "collapse", "word": "房子塌了", "help": "房子的墙或屋顶倒下来、坏掉了。", "abstract": false},
+            {"id": "judge", "word": "评判", "help": "根据看到的事情和道理，说它好不好、对不对；要尽量公平。", "abstract": true},
+            {"id": "carriage", "word": "车厢", "help": "火车一节一节、让人坐或装东西的部分。", "abstract": false},
+            {"id": "comfort", "word": "安慰", "help": "用话或行动让伤心、害怕的人好受一些。", "abstract": true},
+            {"id": "rumble", "word": "轰隆隆", "help": "很大、连续的声音，像雷声或火车声。", "abstract": false},
+            {"id": "scatter", "word": "四散奔逃", "help": "大家向四面八方跑开躲避。", "abstract": true},
+            {"id": "chase", "word": "紧追不放", "help": "一直紧紧追着，不停下来。", "abstract": true},
+            {"id": "traffic", "word": "堵车", "help": "路上车太多，车开得很慢，甚至动不了。", "abstract": false},
+            {"id": "street", "word": "上街", "help": "到街上去买东西、办事或玩。", "abstract": false},
+            {"id": "street-side", "word": "街头", "help": "街道上或街边的地方。", "abstract": false},
+            {"id": "wander", "word": "东游游，西逛逛", "help": "这里走走，那里看看，随意到处逛。", "abstract": true},
+            {"id": "puddle-longan-doll", "word": "水洼，桂圆，娃娃", "help": "水洼是地面上一小滩水；桂圆是一种圆圆甜甜的水果，也叫龙眼；娃娃可以指小宝宝，也可以指玩具娃娃。", "abstract": false},
+            {"id": "mud-pit", "word": "泥坑", "help": "有泥和水的坑，踩进去会弄脏，也可能滑倒。", "abstract": false},
+            {"id": "hook", "word": "钩住了树枝", "help": "带钩或弯弯的东西挂在树枝上，动不了了。", "abstract": false},
+            {"id": "sprout", "word": "从地下拱出来", "help": "从土里用力向上顶，钻出来，像小草发芽一样。", "abstract": false},
+          ]
+        },
+        {
+          id: "round-2", name: "第2轮",
+          words: [
+            {"id": "jungle", "word": "丛林", "help": "树木长得很多、很密的一大片地方。", "abstract": false},
+            {"id": "book-series", "word": "一套丛书；李世民一出战，就——；天气一放晴，就——；秋天来了，渐渐的——", "help": "一套丛书是几本内容相关、放在一起的一组书。后三句留有横线，可以自己补充：李世民一出战，就……；天气一放晴，就……；秋天来了，渐渐的……。", "abstract": true},
+            {"id": "weeds", "word": "杂草丛生", "help": "不需要的野草长得到处都是，又多又密。", "abstract": true},
+            {"id": "dance", "word": "翩翩起舞", "help": "轻快优美地跳起舞来。", "abstract": true},
+            {"id": "deep-words", "word": "深夜，夜深人静，深山，深红色，深入敌后", "help": "深夜是很晚的夜里；夜深人静是夜很深、周围很安静；深山是远离城镇、山林很多的地方；深红色是比较浓的红色；深入敌后是走到敌人控制的地方里面。", "abstract": true},
+            {"id": "deep-blue", "word": "湖水显示出深蓝的颜色", "help": "湖水看起来是很浓、很深的蓝色。", "abstract": false},
+            {"id": "heavy-rain", "word": "猛烈的暴雨", "help": "下得又大又急、来势很强的暴雨。", "abstract": false},
+            {"id": "tiger", "word": "猛虎下山", "help": "凶猛的老虎从山上冲下来，也可以形容人行动很有气势。", "abstract": true},
+            {"id": "charge-run", "word": "猛冲猛跑", "help": "用很快的速度冲出去、跑起来。", "abstract": false},
+            {"id": "river-rise", "word": "河水猛涨", "help": "河里的水一下子涨高了很多。", "abstract": false},
+            {"id": "agile", "word": "灵活的猴子，动作灵活，手指灵活，机灵", "help": "灵活的猴子动作轻快；动作灵活是做动作快而自然；手指灵活是手指活动自如；机灵是聪明、反应快。", "abstract": true},
+            {"id": "quick-minded", "word": "灵敏、灵机一动、心灵手巧、美好的心灵", "help": "灵敏是感觉或反应快；灵机一动是忽然想到好办法；心灵手巧是聪明又会做手工；美好的心灵是善良、温暖的心意。", "abstract": true},
+            {"id": "rest-words", "word": "休假、退休、休战", "help": "休假是暂时不上班或上学、好好休息；退休是工作多年后结束职业生活；休战是暂时停止打仗。", "abstract": true},
+            {"id": "lack", "word": "缺少", "help": "需要的东西不够，还少一些。", "abstract": true},
+            {"id": "judge", "word": "评判", "help": "根据看到的事情和道理，说它好不好、对不对；要尽量公平。", "abstract": true},
+            {"id": "traffic", "word": "堵车", "help": "路上车太多，车开得很慢，甚至动不了。", "abstract": false},
+            {"id": "spider-octopus", "word": "蜘蛛织网屋檐下，章鱼喷墨深海里", "help": "蜘蛛在屋檐下结网；章鱼能从身体里喷出墨汁，在深海中躲避危险。", "abstract": false},
+          ]
+        },
+        {
+          id: "round-3", name: "第3轮",
+          words: [
+            {"id": "judge", "word": "评判", "help": "根据看到的事情和道理，说它好不好、对不对；要尽量公平。", "abstract": true},
+            {"id": "book-series", "word": "一套丛书；李世民一出战，就——；天气一放晴，就——；秋天来了，渐渐的——", "help": "一套丛书是几本内容相关、放在一起的一组书。后三句留有横线，可以自己补充：李世民一出战，就……；天气一放晴，就……；秋天来了，渐渐的……。", "abstract": true},
+            {"id": "dance", "word": "翩翩起舞", "help": "轻快优美地跳起舞来。", "abstract": true},
+            {"id": "mind-phrases", "word": "灵机一动、心灵手巧", "help": "灵机一动是突然想到一个好办法；心灵手巧是聪明又擅长动手做东西。", "abstract": true},
+            {"id": "rest-words", "word": "休假、退休、休战", "help": "休假是暂时不上班或上学、好好休息；退休是工作多年后结束职业生活；休战是暂时停止打仗。", "abstract": true},
+            {"id": "planting", "word": "插秧", "help": "把秧苗一棵棵插进水田里，让它继续长成稻子。", "abstract": false},
+            {"id": "seedlings", "word": "鱼苗、火苗、禾苗", "help": "鱼苗是小鱼；火苗是一小簇火焰；禾苗是田里刚长出来的稻、麦等庄稼苗。", "abstract": true},
+            {"id": "traditional-clothes", "word": "传统服装真好看", "help": "传统服装是一个民族或地方流传下来的衣服样式。", "abstract": false},
+            {"id": "canghai-cangsang", "word": "沧海桑田，沧桑", "help": "沧海桑田比喻时间很久、周围变化很大；沧桑可以形容经历了很多变化和磨难。造句：多年没回家乡，眼前的一切让人感到世事沧桑。", "abstract": true},
+            {"id": "full-of-cangsang", "word": "饱经沧桑", "help": "形容经历了许多艰难和变化。造句：这座老桥饱经沧桑，仍然静静地守在河边。", "abstract": true},
+            {"id": "luoyang-old-city", "word": "古城（洛阳）经历了战火的洗礼，岁月沧桑", "help": "这里的古城指洛阳。句子说洛阳经历过战争，岁月留下了许多变化。", "abstract": true},
+            {"id": "fertility-words", "word": "肥头大耳，肥沃的土地，施肥", "help": "肥头大耳常被用来嘲笑或骂人，可能伤害别人，别拿它称呼同学；肥沃的土地养分多、适合庄稼生长；施肥是给土地增加养分。", "abstract": true},
+            {"id": "market-produce", "word": "菜市场提供了丰富的农产品", "help": "菜市场里有很多不同的农产品，比如蔬菜、水果、粮食和肉类。", "abstract": false},
+            {"id": "obesity-health", "word": "过度肥胖会影响健康", "help": "体重过重可能给身体带来负担。要均衡饮食、适量运动，也不要嘲笑别人的身材。", "abstract": true},
+            {"id": "autumn-farmwork", "word": "秋天来了，很多农活要做啊", "help": "秋天有不少农事要做，比如收割庄稼、采摘果实。", "abstract": false},
+            {"id": "agriculture-industry", "word": "农业、工业（工厂）", "help": "农业包括种庄稼、养殖等生产；工业是在工厂把原料加工成产品。", "abstract": true},
+            {"id": "homeless-xuzhou", "word": "无家可归（徐州被夺了）", "help": "无家可归是没有家可以住。括号里的话提示故事情节：徐州被夺后，有人失去了家园。", "abstract": true},
+            {"id": "carry-sword", "word": "佩戴宝剑", "help": "把宝剑带在身上。", "abstract": false},
+            {"id": "glasses", "word": "戴眼镜，摘眼镜", "help": "戴眼镜是把眼镜放在眼前；摘眼镜是把眼镜从眼前取下来。", "abstract": false},
+            {"id": "idioms", "word": "披星戴月，张冠李戴", "help": "披星戴月形容很早出门、很晚才回来，路上好像顶着星星和月亮；张冠李戴是把人或事情弄错了对象。造句：整理照片时我把两个人的名字张冠李戴了。", "abstract": true},
+          ]
+        },
+        {
+          id: "round-4", name: "第4轮",
+          words: [
+            {"id": "taishici-brave-but", "word": "虽然太史慈很勇猛，但是……", "help": "勇猛是又勇敢又有力量。“虽然……但是……”先说一件事，再说和它不同或相反的情况；句子后半可以自己接着说。", "abstract": true},
+            {"id": "hardworking-farmers", "word": "辛勤的工作；农民辛勤劳动，过上了幸福的生活", "help": "辛勤是认真努力、不怕辛苦。句子说农民努力劳动，后来过上了幸福的生活。", "abstract": true},
+            {"id": "liubei-sour", "word": "刘备觉得很辛酸", "help": "辛酸是心里难过、酸楚，常常因为经历了不容易的事情。", "abstract": true},
+            {"id": "bitter-words", "word": "艰苦、千辛万苦、良药苦口", "help": "艰苦是生活或做事很不容易；千辛万苦是经历了很多困难；良药苦口是有些药吃起来很苦，却对治病有帮助。", "abstract": true},
+            {"id": "thanks-hardwork", "word": "有人帮了你，你就说：谢谢，辛苦啦", "help": "“谢谢”是感谢别人；“辛苦啦”是体谅对方花了力气、做了不少事。", "abstract": true},
+            {"id": "liubei-worried", "word": "刘备很苦恼：丢了徐州怎么办？愁眉苦脸", "help": "苦恼是心里烦恼、发愁；愁眉苦脸是皱着眉头、脸上显出难过或担心的样子。", "abstract": true},
+            {"id": "yuan-zhang-sweet", "word": "朱元璋苦尽甘来：吃苦的日子过去了，剩下的日子很甘甜", "help": "苦尽甘来是艰难的日子过去后，迎来了比较幸福、甜美的生活。", "abstract": true},
+            {"id": "shared-hardship", "word": "一群人同甘共苦，一起经历辛苦：刘关张", "help": "同甘共苦是大家一起分享快乐，也一起承担困难。刘关张指刘备、关羽、张飞。", "abstract": true},
+            {"id": "endure-hardship", "word": "吃苦耐劳", "help": "能承受辛苦和劳累，做事努力、不怕困难。", "abstract": true},
+            {"id": "caocao-wry-smile", "word": "曹操苦笑道", "help": "苦笑是心里无奈或难过时勉强笑一笑；“道”在这里是“说”的意思。", "abstract": true},
+            {"id": "caobao-reluctantly", "word": "曹豹勉为其难地喝酒", "help": "勉为其难是自己不太愿意或觉得困难，还是勉强去做。", "abstract": true},
+            {"id": "thoroughly-understand", "word": "了然于胸，了解", "help": "了解是知道、明白；了然于胸是心里非常清楚，已经弄明白了。", "abstract": true},
+            {"id": "delicious-smells", "word": "美滋滋，香喷喷", "help": "美滋滋是心里高兴、满意的样子；香喷喷是香味很浓、闻起来很香。", "abstract": true},
+            {"id": "bright-colors", "word": "红彤彤、绿油油、白花花", "help": "红彤彤是鲜亮的红色；绿油油是鲜嫩、浓绿的样子；白花花是明亮的白色。", "abstract": false},
+          ]
+        },
+        {
+          id: "round-5", name: "第5轮",
+          words: [
+            {"id": "rain-chang-tone", "word": "一场雨（二声）", "help": "这里“场”读二声 cháng，是表示事情发生一次的量词，比如一场雨、一场雪。", "abstract": false},
+            {"id": "match-chang-tone", "word": "一场比赛（三声）", "help": "这里“场”读三声 chǎng，表示比赛进行的场地或一场比赛。和“一场雨”的读音不同。", "abstract": false},
+            {"id": "grape-counting", "word": "一串葡萄，一串项链，一颗葡萄", "help": "“串”可以数连在一起的葡萄或珠子；“颗”可以数一粒粒圆圆的葡萄。", "abstract": false},
+            {"id": "grapevine", "word": "葡萄藤爬上了葡萄架", "help": "葡萄藤是结葡萄的藤；它顺着架子向上生长。", "abstract": false},
+            {"id": "colorful-flowers", "word": "万紫千红", "help": "形容花的颜色很多、非常鲜艳，也常用来描写春天花开得热闹。", "abstract": true},
+            {"id": "clumsy-early-bird", "word": "笨手笨脚的弹不好钢琴，笨鸟先飞", "help": "笨手笨脚是动作不够灵巧；笨鸟先飞是觉得自己不够熟练，就提早开始、多练习。", "abstract": true},
+            {"id": "clumsy-bear", "word": "笨重的狗熊", "help": "笨重在这里是身体很大、动作不灵便，不是说狗熊不聪明。", "abstract": false},
+            {"id": "blueberry-idiom", "word": "酸甜可口的蓝莓，望梅止渴", "help": "酸甜可口是又酸又甜、味道很好；望梅止渴是想到或听说喜欢的东西来安慰自己，但光想一想并不能真的解渴。", "abstract": true},
+            {"id": "not-reconciled", "word": "不甘心：想要又拿不到，觉得不应该这样", "help": "不甘心是很想得到或做好一件事，没能如愿时觉得不服气、难以接受。", "abstract": true},
+            {"id": "sour-grapes", "word": "吃不到葡萄说葡萄酸", "help": "比喻自己得不到某样东西，就说那东西不好，像是安慰自己。故事里狐狸够不到葡萄，就说葡萄是酸的。", "abstract": true},
+            {"id": "defeated-honorable", "word": "虽败犹荣（项羽）", "help": "虽败犹荣是虽然没有获胜，但表现勇敢、努力，仍然值得尊敬。这里用项羽作例子。", "abstract": true},
+            {"id": "joy-in-hardship", "word": "苦中作乐", "help": "在辛苦或不容易的日子里，也努力找到一点快乐和有趣的事。", "abstract": true},
+            {"id": "do-not-impose", "word": "己所不欲，勿施于人", "help": "自己不喜欢的事，也不要强加给别人。比如：你不希望别人抢你的玩具，你也不要抢别人的玩具。", "abstract": true},
+            {"id": "keep-promises", "word": "与朋友交，言而有信", "help": "和朋友交往要讲信用；答应别人的事，要尽力做到。", "abstract": true},
+            {"id": "rules-square-circle", "word": "不以规矩，不能成方圆", "help": "没有规矩和规则，事情就难以做好。比如军队要遵守军令；读到李白、李世民的故事时，也可以看看他们怎样按规则行事。", "abstract": true},
+            {"id": "familiar-face", "word": "熟悉的面孔", "help": "以前见过、认得出来的脸。", "abstract": false},
+            {"id": "sparrow-organs", "word": "麻雀虽小，五脏俱全", "help": "麻雀虽然很小，身体里的各种器官却一样不少。也可以形容东西虽小，功能却很齐全。", "abstract": true},
+            {"id": "cheer-jump", "word": "欢呼雀跃", "help": "高兴得又欢呼、又跳起来，形容非常开心。", "abstract": true},
+            {"id": "silent-like-birds", "word": "鸦雀无声", "help": "周围非常安静，连鸟叫声都听不见。", "abstract": true},
+            {"id": "clever-plan", "word": "锦囊妙计", "help": "事先想好的、很巧妙的好办法。", "abstract": true},
+            {"id": "icing-on-cake", "word": "锦上添花", "help": "已经很好的事情，再加上好处，让它变得更好。", "abstract": true},
+            {"id": "grand-scenery", "word": "雄伟壮观", "help": "景象高大、宏伟，看起来很壮丽。", "abstract": true},
+            {"id": "ambition", "word": "雄心壮志", "help": "心里有远大的目标，也有努力去实现目标的志向。", "abstract": true},
+            {"id": "owl-mice", "word": "猫头鹰是捕捉老鼠的能手", "help": "猫头鹰视力好、飞行安静，常在夜间捕捉老鼠。能手就是很擅长做某件事的人或动物。", "abstract": false},
+            {"id": "eagle-wings", "word": "雄鹰展翅飞翔", "help": "雄鹰张开翅膀飞向天空；也可以用来形容人勇敢地出发、努力向前。", "abstract": true},
+            {"id": "geese-soar", "word": "大雁自由地翱翔天际", "help": "大雁在天空中自由地飞翔。翱翔是张开翅膀在空中自在地飞。", "abstract": false},
+            {"id": "team-leader", "word": "一支队伍，队长", "help": "一支队伍是一群一起行动的人；队长是带领队伍、安排大家的人。", "abstract": false},
+            {"id": "friendship-good-friend", "word": "友情，良师益友", "help": "友情是朋友之间的情谊；良师益友是既能教我们知识、又能和我们友好相处的老师或朋友。", "abstract": true},
+            {"id": "colorful-sounds-one", "word": "绿油油、喜洋洋、红彤彤、酸溜溜、火辣辣", "help": "绿油油形容很绿；喜洋洋形容很高兴；红彤彤形容鲜亮的红色；酸溜溜形容酸味或心里有点嫉妒；火辣辣形容很热或辣味很强。", "abstract": true},
+            {"id": "colorful-sounds-two", "word": "光溜溜、圆滚滚、热腾腾、冷冰冰、轻飘飘", "help": "光溜溜是光滑或没有遮盖；圆滚滚是又圆又鼓；热腾腾是热气很足；冷冰冰是很冷或态度冷淡；轻飘飘是很轻、像要飘起来。", "abstract": true},
+            {"id": "colorful-sounds-three", "word": "孤零零、乱哄哄、一点点、亮晶晶、乐呵呵", "help": "孤零零是独自一个；乱哄哄是又吵又乱；一点点是数量很少；亮晶晶是闪闪发亮；乐呵呵是笑眯眯、很高兴。", "abstract": true},
+          ]
+        },
+        {
+          id: "round-6", name: "第6轮",
+          words: [
+            {"id": "grapes-not-satisfied", "word": "酸甜可口的葡萄，吃不到，有点不甘心", "help": "酸甜可口是味道又酸又甜、很好吃；不甘心是很想得到却没得到，心里觉得不服气、难以接受。", "abstract": true},
+            {"id": "sour-grapes", "word": "吃不到葡萄说葡萄酸", "help": "比喻自己得不到某样东西，就说那东西不好，像是安慰自己。故事里狐狸够不到葡萄，就说葡萄是酸的。", "abstract": true},
+            {"id": "defeated-honorable", "word": "虽败犹荣（项羽）", "help": "虽败犹荣是虽然没有获胜，但表现勇敢、努力，仍然值得尊敬。这里用项羽作例子。", "abstract": true},
+            {"id": "hardship-idioms", "word": "吃苦耐劳、千辛万苦、苦尽甘来、同甘共苦、艰苦奋斗", "help": "吃苦耐劳是能承受辛苦、努力做事；千辛万苦是经历很多困难；苦尽甘来是苦日子过去、好日子到来；同甘共苦是一起分享快乐、一起承担困难；艰苦奋斗是努力克服困难。", "abstract": true},
+            {"id": "do-not-impose", "word": "己所不欲，勿施于人", "help": "自己不喜欢的事，也不要强加给别人。比如：你不希望别人抢你的玩具，你也不要抢别人的玩具。", "abstract": true},
+            {"id": "keep-promises", "word": "与朋友交，言而有信", "help": "和朋友交往要讲信用；答应别人的事，要尽力做到。", "abstract": true},
+            {"id": "rules-square-circle", "word": "不以规矩，不能成方圆", "help": "没有规矩和规则，事情就难以做好。比如军队要遵守军令；读到李白、李世民的故事时，也可以看看他们怎样按规则行事。", "abstract": true},
+            {"id": "cheer-jump-silent", "word": "欢呼雀跃、鸦雀无声", "help": "欢呼雀跃是高兴得又欢呼又跳起来；鸦雀无声是非常安静，连鸟叫声都听不见。", "abstract": true},
+            {"id": "grand-scenery", "word": "雄伟壮观", "help": "景象高大、宏伟，看起来很壮丽。", "abstract": true},
+            {"id": "ambition", "word": "雄心壮志", "help": "心里有远大的目标，也有努力去实现目标的志向。", "abstract": true},
+            {"id": "good-friend-idiom", "word": "良师益友", "help": "既能教给我们知识，又能和我们友好相处、帮助我们的老师或朋友。", "abstract": true},
+            {"id": "elephant-weight-question", "word": "大象到底／究竟有多重呢", "help": "到底和究竟都可以用来加强提问语气；这句话是在问大象的重量。", "abstract": true},
+            {"id": "officials-scale-question", "word": "官员们说：谁有力气提得起这杆大秤呢？", "help": "官员们看见秤很大很重，就在商量谁能把它提起来。大秤是用来称重的大秤。", "abstract": false},
+            {"id": "caochong-weighing", "word": "照曹冲的办法做，果然称出了大象的重量", "help": "果然表示事情和预想的一样。曹冲的办法是让大象上船，记下船下沉的位置，再用石头称出相同的重量。", "abstract": true},
+            {"id": "elephant-big", "word": "又高又大，身子像一堵墙，腿像四根柱子", "help": "用墙和柱子来比喻大象的身体和腿，写出大象又高又大的样子。", "abstract": true},
+            {"id": "speak-cao-cao", "word": "说曹操，曹操到", "help": "刚提到某个人，那个人恰好就来了。", "abstract": true},
+            {"id": "li-shimin-military", "word": "李世民是出色的军事家，有出色的军事才能", "help": "出色是做得很好；军事家是擅长军事谋划和指挥的人；军事才能是处理军事事情的本领。", "abstract": true},
+            {"id": "tang-taizong-title", "word": "大家称呼李世民为唐太宗", "help": "称呼是叫一个人的名字或称号；唐太宗是李世民做皇帝时的庙号。", "abstract": true},
+            {"id": "cheng-pronunciations", "word": "名称（称 chēng），称心如意（称 chèn）", "help": "“名称”里的称读 chēng；“称心如意”里的称读 chèn，意思是合自己的心意。", "abstract": true},
+            {"id": "measure-officials", "word": "一位官员，一名宇航员，一员大将", "help": "位、名、员都可以用来数人：“位”比较客气；“名”常用于身份或职业；“员”可以用来称一位将领。", "abstract": true},
+            {"id": "roots-grow", "word": "生根发芽、扎根", "help": "生根发芽是植物长出根和嫩芽；扎根是把根扎进土里，也可以比喻在一个地方安定下来。", "abstract": true},
+            {"id": "pull-root-hair", "word": "连根拔起，一根头发", "help": "“连根拔起”是把植物连根从土里拔出来；“一根头发”里的根是量词，用来数细长的东西。", "abstract": true},
+            {"id": "pillar-support", "word": "支柱、顶梁柱", "help": "支柱是支撑东西的柱子；顶梁柱是撑住房梁的柱子，也比喻能承担重要责任的人。", "abstract": true},
+            {"id": "blind-elephant", "word": "盲人摸象的道理", "help": "每个人只摸到大象的一部分，就以为自己知道大象全部的样子。这个故事提醒我们多听不同意见、看完整情况。", "abstract": true},
+            {"id": "meeting", "word": "会议", "help": "许多人为了商量或处理事情，聚在一起开会。", "abstract": false},
+            {"id": "enemy-sends-army", "word": "敌人发兵来了，赶紧商议对策", "help": "发兵是派出军队；商议是大家一起商量；对策是应对问题的办法。", "abstract": true},
+            {"id": "liuguanzhang-decision", "word": "刘关张决议：去打吕布", "help": "决议是经过讨论后作出的决定。这里说刘备、关羽、张飞商量后决定去打吕布。", "abstract": true},
+            {"id": "zhouyu-suggestion", "word": "周瑜建议和刘备结盟", "help": "建议是提出一个想法供大家考虑；结盟是结成同盟、互相合作。", "abstract": true},
+            {"id": "inconceivable", "word": "不可思议", "help": "事情特别奇怪或出乎意料，让人觉得难以想象。", "abstract": true},
+            {"id": "meeting-speak", "word": "大家在会议上积极发言", "help": "积极发言是主动、认真地说出自己的想法。", "abstract": false},
+            {"id": "discuss-weighing", "word": "讨论如何称重", "help": "讨论是大家一起说想法、听意见，再找出办法；称重是测量物品有多重。", "abstract": true},
+            {"id": "debate-war", "word": "刘备和孙权辩论是不是应该和曹操开战；他们有不同的论点", "help": "辩论是围绕一个问题说出各自的理由；论点是自己最主要的看法。这里讨论的是要不要和曹操开战。", "abstract": true},
+            {"id": "argument-activity", "word": "争论有点像吵架；争论活动方案", "help": "争论是大家意见不同、各自讲理由，有时声音会比较大，但不一定是吵架。比如大家可以争论活动方案，最后商量出办法。", "abstract": true},
+            {"id": "no-matter-weather", "word": "无论下雨还是晴天，都要去图书馆", "help": "无论……还是……表示不管哪种情况，后面的事情都一样。", "abstract": true},
+            {"id": "heavy-double-meaning", "word": "沉重的桌子；曹操沉重地打击了吕布", "help": "沉重可以说东西分量很重；也可以形容打击或影响很严重。", "abstract": true},
+            {"id": "lift-lightly", "word": "举重若轻", "help": "举起很重的东西却像举轻物一样轻松；比喻有本领的人能轻松处理困难或重要的事情。", "abstract": true},
+            {"id": "value-stratagems", "word": "重视、看重谋士的计策", "help": "重视、看重都是认为重要、认真对待；谋士是替人出主意的人，计策是解决事情的办法。", "abstract": true},
+          ]
+        },
+        {
+          id: "round-7", name: "第7轮",
+          words: [
+            {"id": "simple-question", "word": "这道题这么简单，全班居然才五个人做对", "help": "居然表示事情出乎意料。这句话说题目看起来简单，但全班只有五个人答对，让人觉得很意外。", "abstract": true},
+            {"id": "late-arrival", "word": "你怎么才来啊", "help": "这句话是在问对方为什么来得这么晚；说话时可以注意语气，避免让对方觉得被责怪。", "abstract": false},
+            {"id": "apple-question", "word": "这个苹果到底好不好吃啊", "help": "到底用在问句里，可以加强语气，表示很想知道苹果好不好吃。", "abstract": true},
+            {"id": "zhugeliang-question", "word": "诸葛亮究竟有多厉害啊", "help": "究竟用在问句里，可以加强语气；这句话是在问诸葛亮有多么聪明、有本领。", "abstract": true},
+            {"id": "xiang-detailed-look", "word": "端详宝剑、端详灯笼；我仔细端详这把宝剑。", "help": "端详是仔细地看。例句：我仔细端详这把宝剑，发现剑身上刻着花纹。也可以说端详灯笼，看看它的颜色和图案。", "abstract": true},
+            {"id": "award-judging", "word": "评奖", "help": "大家按照一定的标准评选，决定谁或什么作品获奖。", "abstract": true},
+            {"id": "weighing", "word": "称重", "help": "用秤或其他工具测一测东西有多重。", "abstract": false},
+            {"id": "urge", "word": "催促：曹操说“你快点出兵，别墨迹”；催你起床", "help": "催促是提醒别人快一些。比如曹操催人快点出兵，或家人催你起床。“墨迹”是口语说法，表示做事慢吞吞、拖拖拉拉。", "abstract": true},
+            {"id": "exquisite-translucent", "word": "玲珑剔透：东西精致透亮，头脑很灵活（司马光、曹冲）", "help": "玲珑剔透可以形容东西小巧精致、明亮通透；也可以形容人聪明灵活。司马光和曹冲都很聪明，能想出巧妙的办法。", "abstract": true},
+            {"id": "small-delicate", "word": "小巧玲珑", "help": "形容东西小小的、精致可爱。例句：这只小木船做得小巧玲珑，连船桨和船舱都很清楚。", "abstract": true},
+            {"id": "battle-details", "word": "战场的详情（战场的详细情况）", "help": "详情是详细的情况。战场的详情，就是战场上发生了什么、敌我双方在哪里等具体情况。", "abstract": true},
+            {"id": "familiar-story", "word": "朱元璋对司马光的故事耳熟能详", "help": "耳熟能详是听过很多次，熟悉到可以清楚地讲出来。这句话说朱元璋很熟悉司马光的故事。", "abstract": true},
+            {"id": "teacher-detailed-answer", "word": "老师详细地回答小明的问题", "help": "详细地回答是把事情说得具体、清楚，不只简单说一两句话。", "abstract": true},
+            {"id": "banner-words", "word": "横幅、条幅", "help": "横幅是横着挂的长条布或纸；条幅是长条形的布或纸，可以横挂也可以竖挂，上面常写着字。", "abstract": true},
+            {"id": "short-article", "word": "这篇文章很短：篇幅很短", "help": "篇幅指文章或书的长度。篇幅很短，就是文章的字数不多、读起来很快。", "abstract": true},
+            {"id": "evaluate-xiangyu", "word": "你来评价一下项羽：虽败犹荣", "help": "评价是根据人物做过的事，说说他的表现和理由。虽败犹荣是虽然失败了，仍因勇敢或表现出色而值得尊敬；这里用它来评价项羽。", "abstract": true},
+            {"id": "comment-zhugeliang", "word": "你给诸葛亮一个评语：好评还是差评", "help": "评语是对一个人或一件事的简短评价。好评是肯定、赞扬；差评是指出不满意的地方。评价时要说清理由。", "abstract": true},
+            {"id": "judge-and-jury", "word": "谁来评判一个东西好不好？评委", "help": "评判是根据标准判断好不好；评委是负责评选、判断并决定结果的人。", "abstract": true},
+            {"id": "comment-analects", "word": "你给《论语》写一个评论：这本书好不好看，能不能学到知识和道理", "help": "评论是读过或了解一件事物后，说说自己的看法和理由。可以写《论语》读起来怎么样，能学到什么知识和道理。", "abstract": true},
+            {"id": "praise-reward", "word": "夸奖、奖励：做得好就有奖励，比如一座奖杯或一块／一枚奖牌", "help": "夸奖是称赞别人做得好；奖励是用奖品或荣誉鼓励做得好的人。奖杯常说“一座”，奖牌可以说“一块”或“一枚”。", "abstract": true},
+            {"id": "hypnotize", "word": "催眠", "help": "用声音或方法让人慢慢放松、容易入睡；催眠也可以指让人感到困倦、想睡觉。", "abstract": true},
+            {"id": "dirty-words", "word": "脏衣服，鞋子脏了（脏 zāng）", "help": "这里的“脏”读 zāng，意思是不干净、有污渍。比如衣服沾了泥，鞋子踩脏了。", "abstract": false},
+            {"id": "sparrow-organs", "word": "五脏六腑、内脏；麻雀虽小，五脏俱全", "help": "“脏”在“五脏六腑、内脏”里读 zàng，指身体里面的器官；“脏衣服”的脏读 zāng，意思是不干净。麻雀虽小，五脏俱全是说麻雀虽小，身体里的器官一样不少，也可以比喻东西虽小、各部分却齐全。", "abstract": true},
+            {"id": "wounds-idiom", "word": "伤痕累累；好了伤疤忘了疼", "help": "伤痕累累是身上有很多伤痕；好了伤疤忘了疼是伤好了以后忘记受伤时的疼，也常用来提醒人记住教训，别再犯同样的错。", "abstract": true},
+          ]
+        },
+        {
+          id: "round-8", name: "第8轮",
+          words: [
+            {"id": "report-battle", "word": "张辽将军，来曹丞相汇报（报告）战况。", "help": "这里是在请张辽将军向曹丞相汇报。汇报是把知道的情况有条理地告诉别人。战况是战斗进行得怎么样。", "abstract": true},
+            {"id": "surround-also", "word": "包围了敌军，另外还打败了对方将领。", "help": "包围是从四周围住。‘另外’表示除了前面说的，还有别的事情。", "abstract": true},
+            {"id": "another-general", "word": "徐晃打不过颜良，曹操就另找一员大将过来帮忙。（关羽）", "help": "另找是再找别人。这里曹操找关羽来帮忙。‘一员大将’用来数将领。", "abstract": true},
+            {"id": "separate-discussion", "word": "别人的武器都很轻，关羽的大刀就另当别论。", "help": "另当别论是情况不一样，需要单独来看。别人的武器轻，关羽的大刀很重，所以要单独说。", "abstract": true},
+            {"id": "occupation-strategist", "word": "郭嘉从事什么职业呀？谋士。", "help": "从事是做某种工作。谋士是帮助别人想办法、出主意的人。", "abstract": true},
+            {"id": "timely-homework", "word": "要及时做作业。", "help": "及时是赶在合适的时间做事。及时做作业就是按时完成，别拖到太晚。", "abstract": true},
+            {"id": "too-late", "word": "来不及了。", "help": "来不及是时间不够，没办法在需要的时候完成。比如快上课了，来不及吃完早饭。", "abstract": true},
+            {"id": "eager-gift", "word": "迫不及待的打开了礼物。", "help": "迫不及待是心里非常着急或期待，等不下去了。这里是很想马上打开礼物。写句子时，这里的“的”通常写作“地”。", "abstract": true},
+            {"id": "report-good-time", "word": "报喜，报时。", "help": "报喜是告诉别人好消息。报时是告诉大家现在几点，比如钟声响起来报时。", "abstract": true},
+            {"id": "lazy-glutton", "word": "好吃懒做的人是最讨厌的人。", "help": "好吃懒做是只喜欢吃喝，不愿意劳动。句子表达了说话的人不喜欢这种做法。", "abstract": true},
+            {"id": "stretch", "word": "伸懒腰。", "help": "把胳膊伸开，身子挺一挺，活动一下，常常在刚睡醒时做。", "abstract": false},
+            {"id": "side-by-side-merge", "word": "并排，合并。", "help": "并排是挨着排在一起。合并是把原来分开的东西或队伍合在一起。", "abstract": true},
+            {"id": "tie-together", "word": "并列第一，并肩作战（张辽、徐晃）。", "help": "并列第一是成绩相同，一起排在第一。并肩作战是一起战斗，也可以说大家一起努力。", "abstract": true},
+            {"id": "piano-not-hard", "word": "弹琴并不像我们想的那么难，其实很简单。", "help": "这里的‘并不’加强了否定的语气。其实表示真实情况是这样，弹琴没有想象中那么难。", "abstract": true},
+            {"id": "messy-room", "word": "老师最不喜欢乱糟糟（乱七八糟）的房间。", "help": "乱糟糟和乱七八糟都形容很乱，东西没有放整齐。", "abstract": true},
+            {"id": "more-capable", "word": "诸葛亮肯定比曹操的谋士厉害。", "help": "肯定在这里表示说话的人很确定。‘比……厉害’是在比较本领，这句话表达的是一种看法。", "abstract": true}
+          ]
+        },
       ];
-
-      const previousRoundVocabulary = [
-        { id: "grapes-not-satisfied", word: "酸甜可口的葡萄，吃不到，有点不甘心", help: "酸甜可口是味道又酸又甜、很好吃；不甘心是很想得到却没得到，心里觉得不服气、难以接受。", abstract: true },
-        { id: "sour-grapes", word: "吃不到葡萄说葡萄酸", help: "比喻自己得不到某样东西，就说那东西不好，像是安慰自己。故事里狐狸够不到葡萄，就说葡萄是酸的。", abstract: true },
-        { id: "defeated-honorable", word: "虽败犹荣（项羽）", help: "虽败犹荣是虽然没有获胜，但表现勇敢、努力，仍然值得尊敬。这里用项羽作例子。", abstract: true },
-        { id: "hardship-idioms", word: "吃苦耐劳、千辛万苦、苦尽甘来、同甘共苦、艰苦奋斗", help: "吃苦耐劳是能承受辛苦、努力做事；千辛万苦是经历很多困难；苦尽甘来是苦日子过去、好日子到来；同甘共苦是一起分享快乐、一起承担困难；艰苦奋斗是努力克服困难。", abstract: true },
-        { id: "do-not-impose", word: "己所不欲，勿施于人", help: "自己不喜欢的事，也不要强加给别人。比如：你不希望别人抢你的玩具，你也不要抢别人的玩具。", abstract: true },
-        { id: "keep-promises", word: "与朋友交，言而有信", help: "和朋友交往要讲信用；答应别人的事，要尽力做到。", abstract: true },
-        { id: "rules-square-circle", word: "不以规矩，不能成方圆", help: "没有规矩和规则，事情就难以做好。比如军队要遵守军令；读到李白、李世民的故事时，也可以看看他们怎样按规则行事。", abstract: true },
-        { id: "cheer-jump-silent", word: "欢呼雀跃、鸦雀无声", help: "欢呼雀跃是高兴得又欢呼又跳起来；鸦雀无声是非常安静，连鸟叫声都听不见。", abstract: true },
-        { id: "grand-scenery", word: "雄伟壮观", help: "景象高大、宏伟，看起来很壮丽。", abstract: true },
-        { id: "ambition", word: "雄心壮志", help: "心里有远大的目标，也有努力去实现目标的志向。", abstract: true },
-        { id: "good-friend-idiom", word: "良师益友", help: "既能教给我们知识，又能和我们友好相处、帮助我们的老师或朋友。", abstract: true },
-        { id: "elephant-weight-question", word: "大象到底／究竟有多重呢", help: "到底和究竟都可以用来加强提问语气；这句话是在问大象的重量。", abstract: true },
-        { id: "officials-scale-question", word: "官员们说：谁有力气提得起这杆大秤呢？", help: "官员们看见秤很大很重，就在商量谁能把它提起来。大秤是用来称重的大秤。", abstract: false },
-        { id: "caochong-weighing", word: "照曹冲的办法做，果然称出了大象的重量", help: "果然表示事情和预想的一样。曹冲的办法是让大象上船，记下船下沉的位置，再用石头称出相同的重量。", abstract: true },
-        { id: "elephant-big", word: "又高又大，身子像一堵墙，腿像四根柱子", help: "用墙和柱子来比喻大象的身体和腿，写出大象又高又大的样子。", abstract: true },
-        { id: "speak-cao-cao", word: "说曹操，曹操到", help: "刚提到某个人，那个人恰好就来了。", abstract: true },
-        { id: "li-shimin-military", word: "李世民是出色的军事家，有出色的军事才能", help: "出色是做得很好；军事家是擅长军事谋划和指挥的人；军事才能是处理军事事情的本领。", abstract: true },
-        { id: "tang-taizong-title", word: "大家称呼李世民为唐太宗", help: "称呼是叫一个人的名字或称号；唐太宗是李世民做皇帝时的庙号。", abstract: true },
-        { id: "cheng-pronunciations", word: "名称（称 chēng），称心如意（称 chèn）", help: "“名称”里的称读 chēng；“称心如意”里的称读 chèn，意思是合自己的心意。", abstract: true },
-        { id: "measure-officials", word: "一位官员，一名宇航员，一员大将", help: "位、名、员都可以用来数人：“位”比较客气；“名”常用于身份或职业；“员”可以用来称一位将领。", abstract: true },
-        { id: "roots-grow", word: "生根发芽、扎根", help: "生根发芽是植物长出根和嫩芽；扎根是把根扎进土里，也可以比喻在一个地方安定下来。", abstract: true },
-        { id: "pull-root-hair", word: "连根拔起，一根头发", help: "“连根拔起”是把植物连根从土里拔出来；“一根头发”里的根是量词，用来数细长的东西。", abstract: true },
-        { id: "pillar-support", word: "支柱、顶梁柱", help: "支柱是支撑东西的柱子；顶梁柱是撑住房梁的柱子，也比喻能承担重要责任的人。", abstract: true },
-        { id: "blind-elephant", word: "盲人摸象的道理", help: "每个人只摸到大象的一部分，就以为自己知道大象全部的样子。这个故事提醒我们多听不同意见、看完整情况。", abstract: true },
-        { id: "meeting", word: "会议", help: "许多人为了商量或处理事情，聚在一起开会。", abstract: false },
-        { id: "enemy-sends-army", word: "敌人发兵来了，赶紧商议对策", help: "发兵是派出军队；商议是大家一起商量；对策是应对问题的办法。", abstract: true },
-        { id: "liuguanzhang-decision", word: "刘关张决议：去打吕布", help: "决议是经过讨论后作出的决定。这里说刘备、关羽、张飞商量后决定去打吕布。", abstract: true },
-        { id: "zhouyu-suggestion", word: "周瑜建议和刘备结盟", help: "建议是提出一个想法供大家考虑；结盟是结成同盟、互相合作。", abstract: true },
-        { id: "inconceivable", word: "不可思议", help: "事情特别奇怪或出乎意料，让人觉得难以想象。", abstract: true },
-        { id: "meeting-speak", word: "大家在会议上积极发言", help: "积极发言是主动、认真地说出自己的想法。", abstract: false },
-        { id: "discuss-weighing", word: "讨论如何称重", help: "讨论是大家一起说想法、听意见，再找出办法；称重是测量物品有多重。", abstract: true },
-        { id: "debate-war", word: "刘备和孙权辩论是不是应该和曹操开战；他们有不同的论点", help: "辩论是围绕一个问题说出各自的理由；论点是自己最主要的看法。这里讨论的是要不要和曹操开战。", abstract: true },
-        { id: "argument-activity", word: "争论有点像吵架；争论活动方案", help: "争论是大家意见不同、各自讲理由，有时声音会比较大，但不一定是吵架。比如大家可以争论活动方案，最后商量出办法。", abstract: true },
-        { id: "no-matter-weather", word: "无论下雨还是晴天，都要去图书馆", help: "无论……还是……表示不管哪种情况，后面的事情都一样。", abstract: true },
-        { id: "heavy-double-meaning", word: "沉重的桌子；曹操沉重地打击了吕布", help: "沉重可以说东西分量很重；也可以形容打击或影响很严重。", abstract: true },
-        { id: "lift-lightly", word: "举重若轻", help: "举起很重的东西却像举轻物一样轻松；比喻有本领的人能轻松处理困难或重要的事情。", abstract: true },
-        { id: "value-stratagems", word: "重视、看重谋士的计策", help: "重视、看重都是认为重要、认真对待；谋士是替人出主意的人，计策是解决事情的办法。", abstract: true }
-      ];
-
-      const currentVocabulary = [
-        { id: "simple-question", word: "这道题这么简单，全班居然才五个人做对", help: "居然表示事情出乎意料。这句话说题目看起来简单，但全班只有五个人答对，让人觉得很意外。", abstract: true },
-        { id: "late-arrival", word: "你怎么才来啊", help: "这句话是在问对方为什么来得这么晚；说话时可以注意语气，避免让对方觉得被责怪。", abstract: false },
-        { id: "apple-question", word: "这个苹果到底好不好吃啊", help: "到底用在问句里，可以加强语气，表示很想知道苹果好不好吃。", abstract: true },
-        { id: "zhugeliang-question", word: "诸葛亮究竟有多厉害啊", help: "究竟用在问句里，可以加强语气；这句话是在问诸葛亮有多么聪明、有本领。", abstract: true },
-        { id: "xiang-detailed-look", word: "端详宝剑、端详灯笼；我仔细端详这把宝剑。", help: "端详是仔细地看。例句：我仔细端详这把宝剑，发现剑身上刻着花纹。也可以说端详灯笼，看看它的颜色和图案。", abstract: true },
-        { id: "award-judging", word: "评奖", help: "大家按照一定的标准评选，决定谁或什么作品获奖。", abstract: true },
-        { id: "weighing", word: "称重", help: "用秤或其他工具测一测东西有多重。", abstract: false },
-        { id: "urge", word: "催促：曹操说“你快点出兵，别墨迹”；催你起床", help: "催促是提醒别人快一些。比如曹操催人快点出兵，或家人催你起床。“墨迹”是口语说法，表示做事慢吞吞、拖拖拉拉。", abstract: true },
-        { id: "exquisite-translucent", word: "玲珑剔透：东西精致透亮，头脑很灵活（司马光、曹冲）", help: "玲珑剔透可以形容东西小巧精致、明亮通透；也可以形容人聪明灵活。司马光和曹冲都很聪明，能想出巧妙的办法。", abstract: true },
-        { id: "small-delicate", word: "小巧玲珑", help: "形容东西小小的、精致可爱。例句：这只小木船做得小巧玲珑，连船桨和船舱都很清楚。", abstract: true },
-        { id: "battle-details", word: "战场的详情（战场的详细情况）", help: "详情是详细的情况。战场的详情，就是战场上发生了什么、敌我双方在哪里等具体情况。", abstract: true },
-        { id: "familiar-story", word: "朱元璋对司马光的故事耳熟能详", help: "耳熟能详是听过很多次，熟悉到可以清楚地讲出来。这句话说朱元璋很熟悉司马光的故事。", abstract: true },
-        { id: "teacher-detailed-answer", word: "老师详细地回答小明的问题", help: "详细地回答是把事情说得具体、清楚，不只简单说一两句话。", abstract: true },
-        { id: "banner-words", word: "横幅、条幅", help: "横幅是横着挂的长条布或纸；条幅是长条形的布或纸，可以横挂也可以竖挂，上面常写着字。", abstract: true },
-        { id: "short-article", word: "这篇文章很短：篇幅很短", help: "篇幅指文章或书的长度。篇幅很短，就是文章的字数不多、读起来很快。", abstract: true },
-        { id: "evaluate-xiangyu", word: "你来评价一下项羽：虽败犹荣", help: "评价是根据人物做过的事，说说他的表现和理由。虽败犹荣是虽然失败了，仍因勇敢或表现出色而值得尊敬；这里用它来评价项羽。", abstract: true },
-        { id: "comment-zhugeliang", word: "你给诸葛亮一个评语：好评还是差评", help: "评语是对一个人或一件事的简短评价。好评是肯定、赞扬；差评是指出不满意的地方。评价时要说清理由。", abstract: true },
-        { id: "judge-and-jury", word: "谁来评判一个东西好不好？评委", help: "评判是根据标准判断好不好；评委是负责评选、判断并决定结果的人。", abstract: true },
-        { id: "comment-analects", word: "你给《论语》写一个评论：这本书好不好看，能不能学到知识和道理", help: "评论是读过或了解一件事物后，说说自己的看法和理由。可以写《论语》读起来怎么样，能学到什么知识和道理。", abstract: true },
-        { id: "praise-reward", word: "夸奖、奖励：做得好就有奖励，比如一座奖杯或一块／一枚奖牌", help: "夸奖是称赞别人做得好；奖励是用奖品或荣誉鼓励做得好的人。奖杯常说“一座”，奖牌可以说“一块”或“一枚”。", abstract: true },
-        { id: "hypnotize", word: "催眠", help: "用声音或方法让人慢慢放松、容易入睡；催眠也可以指让人感到困倦、想睡觉。", abstract: true },
-        { id: "dirty-words", word: "脏衣服，鞋子脏了（脏 zāng）", help: "这里的“脏”读 zāng，意思是不干净、有污渍。比如衣服沾了泥，鞋子踩脏了。", abstract: false },
-        { id: "sparrow-organs", word: "五脏六腑、内脏；麻雀虽小，五脏俱全", help: "“脏”在“五脏六腑、内脏”里读 zàng，指身体里面的器官；“脏衣服”的脏读 zāng，意思是不干净。麻雀虽小，五脏俱全是说麻雀虽小，身体里的器官一样不少，也可以比喻东西虽小、各部分却齐全。", abstract: true },
-        { id: "wounds-idiom", word: "伤痕累累；好了伤疤忘了疼", help: "伤痕累累是身上有很多伤痕；好了伤疤忘了疼是伤好了以后忘记受伤时的疼，也常用来提醒人记住教训，别再犯同样的错。", abstract: true }
-      ];
-
-      const currentIds = new Set(currentVocabulary.map((item) => item.id));
-      const previousRoundIds = new Set(previousRoundVocabulary.map((item) => item.id));
-      const totalVocabulary = [
-        ...currentVocabulary,
-        ...previousRoundVocabulary.filter((previous) => !currentIds.has(previous.id)),
-        ...archivedVocabulary.filter((archived) => !currentIds.has(archived.id) && !previousRoundIds.has(archived.id))
-      ];
-      const initialVocabulary = currentVocabulary;
-      const VOCABULARY_VERSION = 11;
-      const LEGACY_DEFAULT_IDS = new Set([
-        "umbrella", "harvest", "steady", "drought", "endure", "border", "mouth", "whisper", "dive",
-        "effort", "petals", "lack", "clay", "collapse", "judge", "carriage", "comfort", "rumble",
-        "scatter", "chase", "traffic", "street", "street-side", "candles", "wander", "fell", "puddle",
-        "longan", "doll", "puddle-longan-doll", "mud-pit", "hook", "wade", "sprout",
-        "jungle", "book-series", "weeds", "dance", "deep-words", "deep-blue", "heavy-rain",
-        "tiger", "charge-run", "river-rise", "agile", "quick-minded", "rest-words", "spider-octopus", "mind-phrases",
-        "planting", "seedlings", "traditional-clothes", "canghai-cangsang", "full-of-cangsang", "luoyang-old-city",
-        "fertility-words", "market-produce", "obesity-health", "autumn-farmwork", "agriculture-industry",
-        "homeless-xuzhou", "carry-sword", "glasses", "idioms", "drought-endure", "puddle-longan-doll",
-        "taishici-brave-but", "hardworking-farmers", "liubei-sour", "bitter-words", "thanks-hardwork",
-        "liubei-worried", "yuan-zhang-sweet", "shared-hardship", "endure-hardship", "caocao-wry-smile",
-        "caobao-reluctantly", "thoroughly-understand", "delicious-smells", "bright-colors",
-        "rain-chang-tone", "match-chang-tone", "grape-counting", "grapevine", "colorful-flowers",
-        "clumsy-early-bird", "clumsy-bear", "blueberry-idiom", "not-reconciled", "sour-grapes",
-        "defeated-honorable", "joy-in-hardship", "do-not-impose", "keep-promises", "rules-square-circle",
-        "familiar-face", "sparrow-organs", "cheer-jump", "silent-like-birds", "clever-plan", "icing-on-cake",
-        "grand-scenery", "ambition", "owl-mice", "eagle-wings", "geese-soar", "team-leader",
-        "friendship-good-friend", "colorful-sounds-one", "colorful-sounds-two", "colorful-sounds-three",
-        "grapes-not-satisfied", "hardship-idioms", "cheer-jump-silent", "good-friend-idiom",
-        "elephant-weight-question", "officials-scale-question", "caochong-weighing", "elephant-big",
-        "speak-cao-cao", "li-shimin-military", "tang-taizong-title", "cheng-pronunciations",
-        "measure-officials", "roots-grow", "pull-root-hair", "pillar-support", "blind-elephant",
-        "meeting", "enemy-sends-army", "liuguanzhang-decision", "zhouyu-suggestion", "inconceivable",
-        "meeting-speak", "discuss-weighing", "debate-war", "argument-activity", "no-matter-weather",
-        "heavy-double-meaning", "lift-lightly", "value-stratagems", "simple-question", "late-arrival",
-        "apple-question", "zhugeliang-question", "xiang-detailed-look", "award-judging", "weighing", "urge",
-        "exquisite-translucent", "small-delicate", "battle-details", "familiar-story", "teacher-detailed-answer",
-        "banner-words", "short-article", "evaluate-xiangyu", "comment-zhugeliang", "judge-and-jury", "comment-analects",
-        "praise-reward", "hypnotize", "dirty-words", "wounds-idiom"
-      ]);
-      const REMOVED_WORDS = new Set(["使劲", "插了三支蜡烛", "跌了一跤", "淌着水过河"]);
+      const VOCABULARY_VERSION = 13;
       const PLANETS = [
         { id: "mercury", name: "水星" }, { id: "venus", name: "金星" },
         { id: "earth", name: "地球" }, { id: "mars", name: "火星" },
@@ -689,26 +724,38 @@
       const clone = (value) => JSON.parse(JSON.stringify(value));
       const escapeHtml = (value) => String(value).replace(/[&<>'\"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", "\"": "&quot;" })[char]);
 
+      function unionOfRounds(rounds) {
+        const byWord = new Map();
+        rounds.forEach((round) => round.words.forEach((item) => byWord.set(item.word, item)));
+        return [...byWord.values()];
+      }
+
       function migrateVocabulary(saved) {
-        const savedVersion = Number(saved.vocabularyVersion);
-        if (savedVersion >= VOCABULARY_VERSION) {
-          const current = Array.isArray(saved.vocabulary) && saved.vocabulary.length
-            ? saved.vocabulary
-            : clone(initialVocabulary);
-          const review = Array.isArray(saved.reviewVocabulary) && saved.reviewVocabulary.length
-            ? saved.reviewVocabulary
-            : [...clone(totalVocabulary), ...current.filter((item) => !LEGACY_DEFAULT_IDS.has(item.id))];
-          return { ...saved, vocabulary: current, reviewVocabulary: review };
+        if (Array.isArray(saved.rounds) &&
+            historicalRounds.slice(0, 7).every((round) => saved.rounds.some((entry) => entry.id === round.id && Array.isArray(entry.words) && entry.words.length))) {
+          const rounds = historicalRounds.map((round) => {
+            const entry = saved.rounds.find((item) => item.id === round.id);
+            return clone(entry && Array.isArray(entry.words) && entry.words.length ? entry : round);
+          });
+          const custom = saved.rounds.find((round) => round.id === "custom-round" && Array.isArray(round.words) && round.words.length);
+          if (custom) rounds.push(clone(custom));
+          const selectedRound = Number(saved.vocabularyVersion) < VOCABULARY_VERSION
+            ? historicalRounds.length - 1
+            : Number.isInteger(saved.selectedRound) && saved.selectedRound >= 0 && saved.selectedRound < rounds.length
+              ? saved.selectedRound : historicalRounds.length - 1;
+          return { ...saved, rounds, selectedRound, reviewVocabulary: unionOfRounds(rounds), vocabularyVersion: VOCABULARY_VERSION };
         }
+        const rounds = clone(historicalRounds);
         const customById = new Map();
         [...(saved.vocabulary || []), ...(saved.reviewVocabulary || [])].forEach((item) => {
-          if (!LEGACY_DEFAULT_IDS.has(item.id) && !REMOVED_WORDS.has(item.word)) customById.set(item.id, item);
+          if (typeof item?.id === "string" && item.id.startsWith("custom-") && typeof item.word === "string") customById.set(item.id, item);
         });
-        const custom = [...customById.values()];
+        if (customById.size) rounds.push({ id: "custom-round", name: "自定义轮", words: [...customById.values()] });
         return {
-          ...saved,
-          vocabulary: [...clone(initialVocabulary), ...custom],
-          reviewVocabulary: [...clone(totalVocabulary), ...custom],
+          rounds,
+          selectedRound: historicalRounds.length - 1,
+          reviewVocabulary: unionOfRounds(rounds),
+          includeMonkey: Boolean(saved.includeMonkey),
           vocabularyVersion: VOCABULARY_VERSION
         };
       }
@@ -716,7 +763,7 @@
       function loadSaved() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (Array.isArray(saved?.vocabulary) && saved.vocabulary.length) {
+          if (saved && (Array.isArray(saved.rounds) || Array.isArray(saved.vocabulary))) {
             const migrated = migrateVocabulary(saved);
             if (JSON.stringify(migrated) !== JSON.stringify(saved)) {
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (error) { /* Keep the migrated list usable for this session. */ }
@@ -724,20 +771,19 @@
             return migrated;
           }
         } catch (error) { /* Use the first-round list when local storage is unavailable. */ }
-        return {
-          vocabulary: clone(initialVocabulary),
-          reviewVocabulary: clone(totalVocabulary),
-          includeMonkey: false,
-          vocabularyVersion: VOCABULARY_VERSION
-        };
+        return migrateVocabulary({});
       }
 
       let saved = loadSaved();
-      let vocabulary = saved.vocabulary;
-      let reviewVocabulary = saved.reviewVocabulary;
-      let activeDeck = vocabulary;
+      let rounds = saved.rounds;
+      let selectedRound = Number.isInteger(saved.selectedRound) && saved.selectedRound >= 0 && saved.selectedRound < rounds.length
+        ? saved.selectedRound : rounds.length - 1;
+      let reviewVocabulary = unionOfRounds(rounds);
+      let activeDeck = rounds[selectedRound].words;
       let reviewMode = false;
       let includeMonkey = Boolean(saved.includeMonkey);
+      let draftRounds = null;
+      let libraryRound = selectedRound;
       let index = 0;
       let recognized = 0;
       let currentConfirmed = false;
@@ -785,11 +831,12 @@
 
       function renderProgress() {
         const count = activeDeck.length;
-        $("roundChip").textContent = reviewMode ? `全词复习 · ${count} 组` : `正常学习 · ${count} 组`;
+        renderRoundNavigation();
+        $("roundChip").textContent = reviewMode ? `全词复习 · ${count} 组` : `${rounds[selectedRound].name} · ${count} 组`;
         $("pageTitle").textContent = reviewMode ? "来做一次随机抽查" : "今天和小伙伴一起认字";
         $("pageSubtitle").textContent = reviewMode
           ? "这里保留历次词语，随机抽查且每组只出现一次；点顶部按钮可回到正常学习。"
-          : "把词读清楚；遇到不好懂的词，小猴会讲给你听。";
+          : "选择任意一轮，前后翻词。遇到不好懂的词，小猴会讲给你听。";
         $("progressText").textContent = reviewMode
           ? (index >= count ? `抽查 ${count} / ${count} 组` : `抽查 ${index + 1} / ${count} 组`)
           : (index >= count ? `第 ${count} / ${count} 组` : `第 ${index + 1} / ${count} 组`);
@@ -834,6 +881,7 @@
         $("finishWordLabel").textContent = reviewMode ? "抽查词组" : "完成词组";
         $("planetRewardCopy").classList.toggle("hidden", reviewMode);
         $("startPlanetGame").classList.toggle("hidden", reviewMode);
+        $("nextRoundActions").classList.toggle("hidden", reviewMode || selectedRound === rounds.length - 1);
         $("reviewFinishActions").classList.toggle("hidden", !reviewMode);
         $("finishPartnerCount").textContent = partners.length;
         $("finishStarCount").textContent = recognized;
@@ -870,7 +918,7 @@
         confirmedIndices.clear();
         currentConfirmed = false;
         reviewMode = false;
-        activeDeck = vocabulary;
+        activeDeck = rounds[selectedRound].words;
         $("reviewToggle").textContent = "🎲 复习抽查";
         $("planetPanel").classList.add("hidden");
         $("finishPanel").classList.add("hidden");
@@ -883,6 +931,7 @@
         if (planetAdvanceTimer) window.clearTimeout(planetAdvanceTimer);
         planetAdvanceTimer = null;
         reviewMode = true;
+        reviewVocabulary = unionOfRounds(rounds);
         activeDeck = shuffle(reviewVocabulary);
         index = 0;
         recognized = 0;
@@ -895,6 +944,29 @@
       }
 
       function returnToNormal() {
+        startNewRound();
+      }
+
+      function roundOptions() {
+        return rounds.map((round, i) => `<option value="${i}">${escapeHtml(round.name)} · ${round.words.length} 组</option>`).join("");
+      }
+
+      function renderRoundNavigation() {
+        $("roundSelect").innerHTML = roundOptions() + '<option value="review">全词随机复习</option>';
+        $("roundSelect").value = reviewMode ? "review" : String(selectedRound);
+        $("previousRound").disabled = reviewMode || selectedRound === 0;
+        $("nextRound").disabled = reviewMode || selectedRound === rounds.length - 1;
+      }
+
+      function selectRound(value) {
+        if (value === "review") {
+          startReview();
+          return;
+        }
+        const next = Number(value);
+        if (!Number.isInteger(next) || next < 0 || next >= rounds.length) return;
+        selectedRound = next;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ rounds, selectedRound, includeMonkey, vocabularyVersion: VOCABULARY_VERSION })); } catch (error) { /* The selection still works in this session. */ }
         startNewRound();
       }
 
@@ -998,13 +1070,20 @@
       }
 
       function openLibrary() {
+        draftRounds = clone(rounds);
+        libraryRound = selectedRound;
+        $("includeMonkey").checked = includeMonkey;
         renderLibrary();
         $("libraryDialog").showModal();
       }
 
       function renderLibrary() {
-        $("includeMonkey").checked = includeMonkey;
-        $("libraryList").innerHTML = vocabulary.map((item, itemIndex) => `
+        $("libraryRoundSelect").innerHTML = draftRounds.map((round, i) => `<option value="${i}">${escapeHtml(round.name)} · ${round.words.length} 组</option>`).join("");
+        $("libraryRoundSelect").value = String(libraryRound);
+        $("libraryPreviousRound").disabled = libraryRound === 0;
+        $("libraryNextRound").disabled = libraryRound === draftRounds.length - 1;
+        $("libraryTotal").textContent = `总库 ${unionOfRounds(draftRounds).length} 组`;
+        $("libraryList").innerHTML = draftRounds[libraryRound].words.map((item, itemIndex) => `
           <li class="library-item">
             <span class="library-index">${itemIndex + 1}</span>
             <div class="library-word"><strong>${escapeHtml(item.word)}</strong><span>${item.abstract ? "默认解释 · " : ""}${escapeHtml(item.help)}</span></div>
@@ -1015,7 +1094,7 @@
 
       function openWordEditor(itemIndex = null) {
         editingIndex = itemIndex;
-        const item = itemIndex === null ? { word: "", help: "", abstract: false } : vocabulary[itemIndex];
+        const item = itemIndex === null ? { word: "", help: "", abstract: false } : draftRounds[libraryRound].words[itemIndex];
         $("wordDialogTitle").textContent = itemIndex === null ? "新增词语" : "编辑词语";
         $("wordInput").value = item.word;
         $("helpInput").value = item.help;
@@ -1029,29 +1108,38 @@
         const word = $("wordInput").value.trim();
         const help = $("helpInput").value.trim();
         if (!word || !help) return;
-        const item = { id: editingIndex === null ? `custom-${Date.now()}` : vocabulary[editingIndex].id, word, help, abstract: $("abstractInput").checked };
-        if (editingIndex === null) vocabulary.push(item);
-        else vocabulary[editingIndex] = item;
-        const reviewIndex = reviewVocabulary.findIndex((entry) => entry.id === item.id);
-        if (reviewIndex === -1) reviewVocabulary.push(clone(item));
-        else reviewVocabulary[reviewIndex] = clone(item);
+        const words = draftRounds[libraryRound].words;
+        const item = { id: editingIndex === null ? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` : words[editingIndex].id, word, help, abstract: $("abstractInput").checked };
+        if (editingIndex === null) words.push(item);
+        else words[editingIndex] = item;
         $("wordDialog").close();
         renderLibrary();
       }
 
       function removeWord(itemIndex) {
-        if (vocabulary.length <= 1) { window.alert("词库里至少保留一个词吧。 "); return; }
-        if (!window.confirm(`要删除“${vocabulary[itemIndex].word}”吗？`)) return;
-        vocabulary.splice(itemIndex, 1);
+        const words = draftRounds[libraryRound].words;
+        if (words.length <= 1) { window.alert("每轮至少保留一个词组。"); return; }
+        if (!window.confirm(`要从这一轮删除“${words[itemIndex].word}”吗？`)) return;
+        words.splice(itemIndex, 1);
         renderLibrary();
       }
 
       function saveLibrary() {
         includeMonkey = $("includeMonkey").checked;
-        const value = { vocabulary, reviewVocabulary, includeMonkey, vocabularyVersion: VOCABULARY_VERSION };
+        rounds = draftRounds;
+        draftRounds = null;
+        reviewVocabulary = unionOfRounds(rounds);
+        const value = { rounds, selectedRound, reviewVocabulary, includeMonkey, vocabularyVersion: VOCABULARY_VERSION };
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch (error) { /* The app remains usable without browser storage. */ }
         $("libraryDialog").close();
         startNewRound();
+      }
+
+      function changeLibraryRound(value) {
+        const next = Number(value);
+        if (!Number.isInteger(next) || next < 0 || next >= draftRounds.length) return;
+        libraryRound = next;
+        renderLibrary();
       }
 
       $("confirmWord").addEventListener("click", confirmWord);
@@ -1060,6 +1148,10 @@
       $("unconfirmedWord").addEventListener("click", () => viewWord(activeDeck.findIndex((_, i) => !confirmedIndices.has(i))));
       $("finishRound").addEventListener("click", finishRound);
       $("viewLastWord").addEventListener("click", () => viewWord(activeDeck.length - 1));
+      $("roundSelect").addEventListener("change", (event) => selectRound(event.target.value));
+      $("previousRound").addEventListener("click", () => selectRound(selectedRound - 1));
+      $("nextRound").addEventListener("click", () => selectRound(selectedRound + 1));
+      $("continueRound").addEventListener("click", () => selectRound(selectedRound + 1));
       $("startPlanetGame").addEventListener("click", startPlanetGame);
       $("playPlanetsAgain").addEventListener("click", startPlanetGame);
       $("restartRound").addEventListener("click", startNewRound);
@@ -1072,7 +1164,10 @@
       $("openLibrary").addEventListener("click", openLibrary);
       $("closeLibrary").addEventListener("click", () => $("libraryDialog").close());
       $("addWord").addEventListener("click", () => openWordEditor());
-      $("restoreWords").addEventListener("click", () => { if (window.confirm("恢复后，正常学习词库里的自定义改动会被替换为最近一轮词语；复习词库会继续保留所有历史词语。继续吗？")) { vocabulary = clone(initialVocabulary); includeMonkey = false; renderLibrary(); } });
+      $("libraryRoundSelect").addEventListener("change", (event) => changeLibraryRound(event.target.value));
+      $("libraryPreviousRound").addEventListener("click", () => changeLibraryRound(libraryRound - 1));
+      $("libraryNextRound").addEventListener("click", () => changeLibraryRound(libraryRound + 1));
+      $("restoreWords").addEventListener("click", () => { if (window.confirm("恢复原始轮次会覆盖本设备的词库修改和新增词语。继续吗？")) { draftRounds = clone(historicalRounds); libraryRound = draftRounds.length - 1; $("includeMonkey").checked = false; renderLibrary(); } });
       $("saveLibrary").addEventListener("click", saveLibrary);
       $("libraryList").addEventListener("click", (event) => {
         const button = event.target.closest("button[data-action]");
